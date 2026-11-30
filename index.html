@@ -1,0 +1,511 @@
+<!doctype html><html lang="es"><head><meta charset=utf8><title>ParqueoYa</title><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#1c4fd6"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ParqueoYa"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Una columna pensada para el celular: cabecera con ocupación, lista de vehículos con la placa como protagonista y barra de pestañas abajo. */
+:root{
+  --bg:#f3f5f9;
+  --surface:#ffffff;
+  --fg:#141a26;
+  --muted:#5d6678;
+  --line:#dfe4ee;
+  --accent:#1c4fd6;
+  --accent-fg:#ffffff;
+  --accent-soft:#e4ebfd;
+  --ok:#14804a;
+  --ok-soft:#def3e7;
+  --warn:#9a5600;
+  --warn-soft:#fdeccf;
+  --danger:#b42318;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-display:'Barlow Condensed','Arial Narrow',Impact,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e121b;--surface:#171d2a;--fg:#eef1f7;--muted:#9aa4b8;--line:#283043;
+    --accent:#6b93ff;--accent-fg:#0b1020;--accent-soft:#1c2748;
+    --ok:#4cc98a;--ok-soft:#12301f;--warn:#f0a94a;--warn-soft:#3a2a0e;--danger:#ff7a6e;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e121b;--surface:#171d2a;--fg:#eef1f7;--muted:#9aa4b8;--line:#283043;
+  --accent:#6b93ff;--accent-fg:#0b1020;--accent-soft:#1c2748;
+  --ok:#4cc98a;--ok-soft:#12301f;--warn:#f0a94a;--warn-soft:#3a2a0e;--danger:#ff7a6e;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg);color:var(--fg);
+  font:15px/1.45 var(--font-body);
+  padding-block:0 104px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+.wrap{max-width:560px;margin-inline:auto;display:flex;flex-direction:column;gap:16px;padding-top:16px}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+
+/* Cabecera */
+.head{display:flex;flex-direction:column;gap:12px}
+.head-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.brand{font-family:var(--font-display);font-weight:700;font-size:26px;letter-spacing:.02em;text-transform:uppercase;line-height:1.1;margin:0}
+.date{color:var(--muted);font-size:13px;text-transform:capitalize}
+.occ{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.occ-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.occ-big{font-family:var(--font-display);font-weight:700;font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.occ-big small{font-size:18px;color:var(--muted);font-weight:600}
+.occ-lbl{font-size:13px;color:var(--muted)}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.bar.warn>i{background:var(--warn)}
+
+/* Tarjetas y formularios */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.card h2,.sec-title{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0}
+.stack{display:flex;flex-direction:column;gap:12px}
+label.lbl{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:6px}
+.field{width:100%;min-height:48px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg)}
+.field:focus{border-color:var(--accent)}
+.field-plate{font-family:var(--font-display);font-weight:700;font-size:30px;letter-spacing:.08em;text-transform:uppercase;text-align:center;min-height:58px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seg label{display:block}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border:1.5px solid var(--line);border-radius:10px;font-weight:600;font-size:14px;cursor:pointer;background:var(--bg)}
+.seg input:checked+span{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
+.seg input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+.btn{min-height:48px;padding:10px 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--surface);font-weight:600;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.small{min-height:40px;padding:6px 12px;font-size:14px}
+.btn.danger{color:var(--danger);border-color:var(--danger)}
+.btn:active{transform:translateY(1px)}
+.hint{font-size:13px;color:var(--muted);margin:0}
+
+/* Placa */
+.plate{display:inline-flex;flex-direction:column;align-items:center;border:2px solid var(--fg);border-radius:7px;padding:2px 10px 3px;background:var(--surface);line-height:1;flex:none}
+.plate-cap{font-size:8px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;color:var(--muted)}
+.plate-num{font-family:var(--font-display);font-weight:700;font-size:25px;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+
+/* Lista de vehículos */
+.list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.veh{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.veh-main{display:flex;align-items:center;gap:12px}
+.veh-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.veh-meta{font-size:13px;color:var(--muted)}
+.veh-dur{font-weight:600;font-variant-numeric:tabular-nums}
+.veh-amt{font-family:var(--font-display);font-weight:700;font-size:26px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;background:var(--accent-soft);color:var(--accent)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.close-panel{border-top:1px dashed var(--line);padding-top:12px;display:flex;flex-direction:column;gap:12px}
+.dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0;font-size:14px}
+.dl dt{color:var(--muted)}
+.dl dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.total{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.total b{font-family:var(--font-display);font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.empty{text-align:center;color:var(--muted);padding:24px 8px}
+
+/* Caja */
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi>div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi .n{font-family:var(--font-display);font-weight:700;font-size:32px;line-height:1.05;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:13px;color:var(--muted)}
+.kpi .wide{grid-column:1/-1}
+.mov{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.mov:first-child{border-top:0}
+.mov-info{flex:1;min-width:0;font-size:13px;color:var(--muted)}
+.mov-amt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+pre.summary{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin:0;font:13px/1.5 var(--font-body);user-select:all}
+
+.banner{background:var(--warn-soft);color:var(--warn);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:14px}
+.banner .btn{border-color:var(--warn);color:var(--warn);background:transparent}
+
+/* Pestañas */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);
+  padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px))}
+.tabs-in{max-width:560px;margin-inline:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px;padding:6px 2px;border:0;background:transparent;border-radius:10px;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer}
+.tab[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:30;max-width:calc(100% - 32px);
+  background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+@media (prefers-reduced-motion:no-preference){.btn{transition:transform .08s}}
+</style>
+
+<div id="app" class="wrap"></div>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<input type="file" id="impfile" accept=".json,application/json" hidden>
+
+<script>
+(function(){
+'use strict';
+var KEY='parqueo-agil.v1', MIN=60000, DAY=86400000;
+var uid=function(){return Math.random().toString(36).slice(2,10)};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var bs=function(n){return 'Bs '+(Math.round(n*100)/100).toLocaleString('es-BO')};
+var $=function(s){return document.querySelector(s)};
+var TYPES={auto:'Auto',moto:'Moto',camioneta:'Camioneta'};
+
+function fmtTime(ts){return new Date(ts).toLocaleTimeString('es-BO',{hour:'2-digit',minute:'2-digit',hour12:false})}
+function fmtDate(ts){return new Date(ts).toLocaleDateString('es-BO',{day:'numeric',month:'short'})}
+function fmtDur(m){var h=Math.floor(m/60),r=m%60;return h?(h+' h '+(r?r+' min':'')).trim():(m+' min')}
+function sameDay(a,b){var x=new Date(a),y=new Date(b);return x.getFullYear()===y.getFullYear()&&x.getMonth()===y.getMonth()&&x.getDate()===y.getDate()}
+
+/* Tarifa: la primera hora cuesta la tarifa mínima; luego se suma por cada hora o fracción; el tope se aplica por cada día de 24 h. */
+function costFor(mins,s){
+  mins=Math.max(1,mins);
+  var days=Math.floor(mins/1440), rem=mins-days*1440;
+  function part(m){
+    if(m<=0) return 0;
+    var c=s.base; if(m>60) c+=Math.ceil((m-60)/60)*s.extra;
+    return s.cap>0?Math.min(c,s.cap):c;
+  }
+  return days*(s.cap>0?s.cap:part(1440))+part(rem);
+}
+
+function seed(){
+  var now=Date.now();
+  return {
+    settings:{name:'Parqueo Central',capacity:30,base:10,extra:5,cap:40,month:250},
+    active:[
+      {id:uid(),plate:'2847-KLM',type:'auto',tin:now-25*MIN,sub:false,demo:true},
+      {id:uid(),plate:'1593-BDA',type:'camioneta',tin:now-95*MIN,sub:false,demo:true},
+      {id:uid(),plate:'3321-HJP',type:'moto',tin:now-160*MIN,sub:false,demo:true},
+      {id:uid(),plate:'4410-CRN',type:'auto',tin:now-205*MIN,sub:true,demo:true}
+    ],
+    subs:[{id:uid(),name:'Marcela Rojas',plate:'4410-CRN',until:now+12*DAY,demo:true}],
+    history:[
+      {id:uid(),plate:'0912-WTV',type:'auto',tin:now-130*MIN,tout:now-40*MIN,amount:15,kind:'hora',demo:true},
+      {id:uid(),plate:'5538-LDA',type:'moto',tin:now-75*MIN,tout:now-18*MIN,amount:10,kind:'hora',demo:true}
+    ]
+  };
+}
+function load(){
+  try{var r=localStorage.getItem(KEY); if(r){var d=JSON.parse(r); if(d&&d.settings) return d;}}catch(e){}
+  return seed();
+}
+function normalize(d){
+  var def={name:'Mi parqueo',capacity:30,base:10,extra:5,cap:40,month:250,keepDays:60};
+  Object.keys(def).forEach(function(k){if(d.settings[k]===undefined) d.settings[k]=def[k]});
+  if(!d.meta) d.meta={created:Date.now(),lastBackup:0};
+  return d;
+}
+function validBackup(d){return !!(d&&typeof d==='object'&&d.settings&&typeof d.settings==='object'&&Array.isArray(d.active)&&Array.isArray(d.subs)&&Array.isArray(d.history))}
+var state=normalize(load());
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+/* Borra solo el historial de caja más viejo que "keepDays". Abonados y vehículos dentro nunca se borran. */
+function purgeOld(){
+  var k=state.settings.keepDays; if(!(k>0)) return 0;
+  var cut=Date.now()-k*DAY, n=state.history.length;
+  state.history=state.history.filter(function(h){return h.tout>=cut});
+  var del=n-state.history.length; if(del) save(); return del;
+}
+/* Pide al navegador que no borre estos datos por falta de espacio. */
+if(navigator.storage&&navigator.storage.persist){try{navigator.storage.persist()}catch(e){}}
+
+var ui={tab:'parqueo',closing:null,closeAt:0,vtype:'auto',summary:'',confirmReset:false,pending:null};
+var app=$('#app'), toastEl=$('#toast'), toastT=null;
+
+function toast(msg){toastEl.textContent=msg;toastEl.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){toastEl.hidden=true},2800)}
+function hasDemo(){return state.active.some(function(x){return x.demo})||state.subs.some(function(x){return x.demo})||state.history.some(function(x){return x.demo})}
+
+/* ---------- vistas ---------- */
+function plateHTML(p){return '<span class="plate"><span class="plate-cap">Bolivia</span><span class="plate-num">'+esc(p)+'</span></span>'}
+
+function headerHTML(){
+  var used=state.active.length, cap=state.settings.capacity, pct=Math.min(100,Math.round(used/cap*100));
+  return '<header class="head" id="head">'+
+    '<div class="head-top"><h1 class="brand">'+esc(state.settings.name)+'</h1><span class="date">'+new Date().toLocaleDateString('es-BO',{weekday:'long',day:'numeric',month:'long'})+'</span></div>'+
+    '<div class="occ"><div class="occ-row"><span class="occ-big">'+used+' <small>/ '+cap+'</small></span><span class="occ-lbl">'+(cap-used>0?(cap-used)+' cajones libres':'Parqueo lleno')+'</span></div>'+
+    '<div class="bar'+(pct>=90?' warn':'')+'"><i style="width:'+pct+'%"></i></div></div></header>';
+}
+
+function noticesHTML(){
+  var now=Date.now(), m=state.meta, h='', k=state.settings.keepDays;
+  var real=state.active.concat(state.subs,state.history).some(function(x){return !x.demo});
+  if(k>0){
+    var old=state.history.filter(function(x){return x.tout<now-Math.max(k-7,0)*DAY});
+    if(old.length&&now-(m.lastBackup||0)>DAY){
+      var first=Math.min.apply(null,old.map(function(x){return x.tout}));
+      var left=Math.max(0,Math.ceil((first+k*DAY-now)/DAY));
+      h+='<div class="banner"><span><b>'+old.length+' registros de caja</b> se borrarán '+(left?'en '+left+' d':'hoy')+' (se guardan '+k+' días). Tus abonados no se borran. Guarda un respaldo antes.</span><button class="btn small" data-action="export">Exportar</button></div>';
+    }
+  }
+  if(!h&&real&&now-(m.lastBackup||m.created||now)>7*DAY){
+    h+='<div class="banner"><span>'+(m.lastBackup?'Hace más de 7 días del último respaldo.':'Aún no has hecho un respaldo.')+'</span><button class="btn small" data-action="export">Exportar</button></div>';
+  }
+  return h;
+}
+
+function vehHTML(v){
+  var now=Date.now(), mins=Math.max(1,Math.ceil((now-v.tin)/MIN));
+  var amt=v.sub?'<span class="pill ok">Abonado</span>':'<span data-tin="'+v.tin+'" data-kind="cost">'+bs(costFor(mins,state.settings))+'</span>';
+  var h='<li class="veh" data-plate="'+esc(v.plate)+'"><div class="veh-main">'+plateHTML(v.plate)+
+    '<div class="veh-info"><span class="veh-meta">'+TYPES[v.type]+' · entró '+fmtTime(v.tin)+(v.demo?' · ejemplo':'')+'</span><span class="veh-dur" data-tin="'+v.tin+'" data-kind="dur">'+fmtDur(mins)+'</span></div>'+
+    '<div class="veh-amt">'+amt+'</div></div>';
+  if(ui.closing===v.id){
+    var m=Math.max(1,Math.ceil((ui.closeAt-v.tin)/MIN)), total=v.sub?0:costFor(m,state.settings);
+    h+='<div class="close-panel"><dl class="dl"><dt>Ingreso</dt><dd>'+fmtTime(v.tin)+'</dd><dt>Salida</dt><dd>'+fmtTime(ui.closeAt)+'</dd><dt>Tiempo</dt><dd>'+fmtDur(m)+'</dd></dl>'+
+      '<div class="total"><span class="occ-lbl">'+(v.sub?'Abonado vigente':'Total a cobrar')+'</span><b>'+(v.sub?'Bs 0':bs(total))+'</b></div>'+
+      '<div class="row2"><button class="btn" data-action="cancel-close">Cancelar</button><button class="btn primary" data-action="confirm-close" data-id="'+v.id+'">'+(v.sub?'Registrar salida':'Confirmar cobro')+'</button></div></div>';
+  }else{
+    h+='<button class="btn" data-action="close" data-id="'+v.id+'">'+(v.sub?'Registrar salida':'Cobrar salida')+'</button>';
+  }
+  return h+'</li>';
+}
+
+function parqueoHTML(){
+  var list=state.active.slice().sort(function(a,b){return b.tin-a.tin});
+  var s=state.settings;
+  return (hasDemo()?'<div class="banner"><span>Estás viendo datos de ejemplo.</span><button class="btn small" data-action="clear-demo">Borrar ejemplos</button></div>':'')+
+  '<section class="card"><form id="entry" class="stack" autocomplete="off">'+
+    '<div><label class="lbl" for="plate">Placa (para entrada o para buscar)</label>'+
+    '<input class="field field-plate" id="plate" name="plate" maxlength="10" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="1234-ABC"></div>'+
+    '<div class="seg" role="radiogroup" aria-label="Tipo de vehículo">'+
+    Object.keys(TYPES).map(function(k){return '<label><input type="radio" name="vtype" value="'+k+'"'+(ui.vtype===k?' checked':'')+'><span>'+TYPES[k]+'</span></label>'}).join('')+'</div>'+
+    '<button class="btn primary" type="submit">Registrar entrada</button>'+
+    '<p class="hint">Tarifa: '+bs(s.base)+' la primera hora, '+bs(s.extra)+' por cada hora adicional'+(s.cap>0?', tope '+bs(s.cap)+' por día':'')+'.</p>'+
+  '</form></section>'+
+  '<h2 class="sec-title">Dentro del parqueo ('+list.length+')</h2>'+
+  (list.length?'<ul class="list" id="vlist">'+list.map(vehHTML).join('')+'</ul>':'<div class="card empty">No hay vehículos dentro. Registra la primera entrada arriba.</div>');
+}
+
+function cajaHTML(){
+  var now=Date.now();
+  var today=state.history.filter(function(h){return sameDay(h.tout,now)}).sort(function(a,b){return b.tout-a.tout});
+  var total=today.reduce(function(a,h){return a+h.amount},0);
+  var salidas=today.filter(function(h){return h.kind!=='mensualidad'}).length;
+  var mens=today.filter(function(h){return h.kind==='mensualidad'});
+  var mensTot=mens.reduce(function(a,h){return a+h.amount},0);
+  var rows=today.map(function(h){
+    var lbl=h.kind==='mensualidad'?'Mensualidad':(fmtDur(Math.max(1,Math.ceil((h.tout-h.tin)/MIN)))+' · '+TYPES[h.type]);
+    var amt=h.kind==='abonado'?'<span class="pill ok">Abonado</span>':bs(h.amount);
+    return '<div class="mov">'+plateHTML(h.plate)+'<div class="mov-info">'+lbl+'<br>'+fmtTime(h.tout)+(h.demo?' · ejemplo':'')+'</div><div class="mov-amt">'+amt+'</div></div>';
+  }).join('');
+  return (hasDemo()?'<div class="banner"><span>Estás viendo datos de ejemplo.</span><button class="btn small" data-action="clear-demo">Borrar ejemplos</button></div>':'')+
+  '<div class="kpi"><div class="wide"><div class="l">En caja hoy</div><div class="n">'+bs(total)+'</div></div>'+
+  '<div><div class="l">Salidas</div><div class="n">'+salidas+'</div></div>'+
+  '<div><div class="l">Mensualidades</div><div class="n">'+bs(mensTot)+'</div></div></div>'+
+  '<button class="btn" data-action="copy-summary">Copiar resumen del día</button>'+
+  (ui.summary?'<pre class="summary" id="sum">'+esc(ui.summary)+'</pre>':'')+
+  '<h2 class="sec-title">Movimientos de hoy</h2>'+
+  '<section class="card">'+(rows||'<div class="empty">Todavía no hay cobros hoy.</div>')+'</section>';
+}
+
+function subsHTML(){
+  var now=Date.now(), s=state.settings;
+  var list=state.subs.slice().sort(function(a,b){return a.until-b.until});
+  return (hasDemo()?'<div class="banner"><span>Estás viendo datos de ejemplo.</span><button class="btn small" data-action="clear-demo">Borrar ejemplos</button></div>':'')+
+  '<section class="card"><form id="subform" class="stack" autocomplete="off">'+
+    '<h2>Nuevo abonado</h2>'+
+    '<div><label class="lbl" for="sname">Nombre</label><input class="field" id="sname" maxlength="40" placeholder="Nombre del cliente"></div>'+
+    '<div><label class="lbl" for="splate">Placa</label><input class="field" id="splate" maxlength="10" autocapitalize="characters" spellcheck="false" placeholder="1234-ABC"></div>'+
+    '<button class="btn primary" type="submit">Cobrar mensualidad ('+bs(s.month)+')</button>'+
+  '</form></section>'+
+  '<h2 class="sec-title">Abonados ('+list.length+')</h2>'+
+  (list.length?'<ul class="list">'+list.map(function(x){
+    var ok=x.until>now, days=Math.ceil((x.until-now)/DAY);
+    return '<li class="veh"><div class="veh-main">'+plateHTML(x.plate)+'<div class="veh-info"><strong>'+esc(x.name)+'</strong><span class="veh-meta">'+(ok?'Vence el '+fmtDate(x.until)+' · quedan '+days+' d':'Venció el '+fmtDate(x.until))+(x.demo?' · ejemplo':'')+'</span></div>'+
+      '<span class="pill '+(ok?(days<=5?'warn':'ok'):'warn')+'">'+(ok?'Vigente':'Vencido')+'</span></div>'+
+      '<button class="btn" data-action="renew" data-id="'+x.id+'">Renovar 30 días ('+bs(s.month)+')</button></li>';
+  }).join('')+'</ul>':'<div class="card empty">Aún no hay abonados.</div>');
+}
+
+function setField(key,label,val,step,help){
+  return '<div><label class="lbl" for="set-'+key+'">'+label+'</label><input class="field" id="set-'+key+'" data-setting="'+key+'" type="number" inputmode="decimal" min="0" step="'+(step||1)+'" value="'+val+'">'+(help?'<p class="hint" style="margin-top:4px">'+help+'</p>':'')+'</div>';
+}
+function ajustesHTML(){
+  var s=state.settings, p=ui.pending, lb=state.meta.lastBackup;
+  var pend=p?'<div class="close-panel"><p class="hint" style="color:var(--fg)">Respaldo'+(p.at?' del '+fmtDate(p.at):'')+': '+p.data.subs.length+' abonados, '+p.data.history.length+' registros de caja, '+p.data.active.length+' vehículos dentro. <b>Reemplazará los datos actuales.</b></p><div class="row2"><button class="btn" data-action="cancel-import">Cancelar</button><button class="btn primary" data-action="confirm-import">Sí, reemplazar</button></div></div>':'';
+  return '<section class="card stack"><h2>Tu parqueo</h2>'+
+    '<div><label class="lbl" for="set-name">Nombre del parqueo</label><input class="field" id="set-name" data-setting="name" maxlength="40" value="'+esc(s.name)+'"></div>'+
+    setField('capacity','Cajones disponibles',s.capacity,1)+'</section>'+
+  '<section class="card stack"><h2>Tarifas (Bs)</h2>'+
+    setField('base','Tarifa mínima (primera hora)',s.base,0.5)+
+    setField('extra','Cada hora adicional o fracción',s.extra,0.5)+
+    setField('cap','Tope por día',s.cap,0.5,'Escribe 0 si no hay tope.')+
+    setField('month','Mensualidad (abonados)',s.month,1)+'</section>'+
+  '<section class="card stack"><h2>Respaldo y datos</h2>'+
+    '<p class="hint">Los datos se guardan solo en este celular. Si cambias de teléfono o borras los datos del navegador, se pierden: exporta un respaldo e impórtalo en el otro equipo.</p>'+
+    '<p class="hint">Último respaldo: <b>'+(lb?fmtDate(lb)+' '+fmtTime(lb):'ninguno todavía')+'</b></p>'+
+    '<div class="row2"><button class="btn primary" data-action="export">Exportar respaldo</button><button class="btn" data-action="import">Importar respaldo</button></div>'+
+    pend+
+    setField('keepDays','Guardar historial de caja (días)',s.keepDays,1,'Pasado ese tiempo, los cobros viejos se borran solos. Los abonados nunca se borran. Escribe 0 para no borrar nunca.')+
+    (ui.confirmReset?'<div class="row2"><button class="btn" data-action="cancel-reset">Cancelar</button><button class="btn danger" data-action="reset">Sí, borrar todo</button></div>':'<button class="btn danger" data-action="ask-reset">Borrar todos los datos</button>')+
+  '</section>';
+}
+
+var ICONS={
+  parqueo:'<path d="M5 16v-5l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11v5"/><path d="M3.5 16h17v2.5a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1V18H7v.5a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1V16z"/><circle cx="7.5" cy="13" r=".6"/><circle cx="16.5" cy="13" r=".6"/>',
+  caja:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1"/>',
+  abonados:'<circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 5.5a3 3 0 0 1 0 5.8M18 19a5 5 0 0 0-2.5-4.3"/>',
+  ajustes:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'
+};
+var TABNAMES={parqueo:'Parqueo',caja:'Caja',abonados:'Abonados',ajustes:'Ajustes'};
+function tabsHTML(){
+  return '<nav class="tabs" aria-label="Secciones"><div class="tabs-in">'+Object.keys(TABNAMES).map(function(k){
+    return '<button class="tab" data-action="tab" data-tab="'+k+'"'+(ui.tab===k?' aria-current="page"':'')+'><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[k]+'</svg>'+TABNAMES[k]+'</button>';
+  }).join('')+'</div></nav>';
+}
+
+var tabsEl=document.createElement('div'); document.body.appendChild(tabsEl);
+
+function render(){
+  var pEl=$('#plate'), pv=pEl?pEl.value:'';
+  var view={parqueo:parqueoHTML,caja:cajaHTML,abonados:subsHTML,ajustes:ajustesHTML}[ui.tab]();
+  app.innerHTML=headerHTML()+noticesHTML()+view;
+  tabsEl.innerHTML=tabsHTML();
+  var np=$('#plate'); if(np&&pv){np.value=pv;applyFilter();}
+}
+function renderHeader(){var h=$('#head'); if(h) h.outerHTML=headerHTML()}
+
+function applyFilter(){
+  var p=$('#plate'); if(!p) return;
+  var q=p.value.trim();
+  document.querySelectorAll('#vlist .veh').forEach(function(li){li.hidden=q?li.dataset.plate.indexOf(q)===-1:false});
+}
+function cleanPlate(v){return v.toUpperCase().replace(/[^A-Z0-9-]/g,'')}
+
+/* ---------- acciones ---------- */
+function doEntry(){
+  var p=$('#plate'), plate=cleanPlate(p.value), now=Date.now();
+  if(plate.length<3){toast('Escribe la placa del vehículo');p.focus();return}
+  if(state.active.some(function(v){return v.plate===plate})){toast(plate+' ya está dentro del parqueo');return}
+  if(state.active.length>=state.settings.capacity){toast('El parqueo está lleno');return}
+  var sub=state.subs.some(function(s){return s.plate===plate&&s.until>now});
+  state.active.push({id:uid(),plate:plate,type:ui.vtype,tin:now,sub:sub});
+  save(); p.value=''; render(); toast('Entrada: '+plate+' a las '+fmtTime(now)+(sub?' (abonado)':''));
+}
+function doSub(){
+  var n=$('#sname').value.trim(), plate=cleanPlate($('#splate').value), now=Date.now();
+  if(!n){toast('Escribe el nombre del cliente');$('#sname').focus();return}
+  if(plate.length<3){toast('Escribe la placa');$('#splate').focus();return}
+  if(state.subs.some(function(s){return s.plate===plate})){toast('Esa placa ya es abonada. Usa Renovar.');return}
+  state.subs.push({id:uid(),name:n,plate:plate,until:now+30*DAY});
+  state.history.push({id:uid(),plate:plate,type:'auto',tin:now,tout:now,amount:state.settings.month,kind:'mensualidad'});
+  var a=state.active.find(function(v){return v.plate===plate}); if(a) a.sub=true;
+  save(); render(); toast('Abonado registrado: '+n);
+}
+function doExport(){
+  var json=JSON.stringify({app:'parqueo-agil',version:1,exportedAt:Date.now(),data:state});
+  var name='respaldo-parqueo-'+new Date().toISOString().slice(0,10)+'.json';
+  function done(){state.meta.lastBackup=Date.now();save();render();toast('Respaldo exportado')}
+  function download(){
+    var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([json],{type:'application/json'})); a.download=name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(a.href)},1000); done();
+  }
+  try{
+    var file=new File([json],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      navigator.share({files:[file],title:'Respaldo '+state.settings.name}).then(done,function(e){if(!e||e.name!=='AbortError') download()});
+      return;
+    }
+  }catch(e){}
+  download();
+}
+function readImport(t){
+  var f=t.files&&t.files[0]; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var p=JSON.parse(r.result), d=p&&p.data?p.data:p;
+      if(!validBackup(d)) throw new Error('x');
+      ui.pending={data:normalize(d),at:p.exportedAt||0}; ui.tab='ajustes'; render();
+    }catch(e){toast('El archivo no es un respaldo válido')}
+    t.value='';
+  };
+  r.readAsText(f);
+}
+function act(a,d){
+  if(a==='tab'){ui.tab=d.tab;ui.closing=null;ui.confirmReset=false;ui.pending=null;render();window.scrollTo(0,0);return}
+  if(a==='export'){doExport();return}
+  if(a==='import'){$('#impfile').click();return}
+  if(a==='cancel-import'){ui.pending=null;render();return}
+  if(a==='confirm-import'){
+    var p=ui.pending; if(!p) return;
+    state=p.data; state.meta.lastBackup=Math.max(state.meta.lastBackup||0,p.at||0);
+    ui.pending=null; ui.closing=null; var del=purgeOld(); save(); render();
+    toast('Datos restaurados'+(del?' ('+del+' registros viejos borrados)':'')); return;
+  }
+  if(a==='close'){ui.closing=d.id;ui.closeAt=Date.now();render();return}
+  if(a==='cancel-close'){ui.closing=null;render();return}
+  if(a==='confirm-close'){
+    var v=state.active.find(function(x){return x.id===d.id}); if(!v) return;
+    var m=Math.max(1,Math.ceil((ui.closeAt-v.tin)/MIN)), amount=v.sub?0:costFor(m,state.settings);
+    state.history.push({id:uid(),plate:v.plate,type:v.type,tin:v.tin,tout:ui.closeAt,amount:amount,kind:v.sub?'abonado':'hora'});
+    state.active=state.active.filter(function(x){return x.id!==d.id});
+    ui.closing=null; save(); render(); toast(v.sub?'Salida registrada: '+v.plate:'Cobrado '+bs(amount)+' a '+v.plate); return;
+  }
+  if(a==='renew'){
+    var s=state.subs.find(function(x){return x.id===d.id}); if(!s) return;
+    var now=Date.now(); s.until=Math.max(s.until,now)+30*DAY;
+    state.history.push({id:uid(),plate:s.plate,type:'auto',tin:now,tout:now,amount:state.settings.month,kind:'mensualidad'});
+    var av=state.active.find(function(v){return v.plate===s.plate}); if(av) av.sub=true;
+    save(); render(); toast('Renovado hasta el '+fmtDate(s.until)); return;
+  }
+  if(a==='clear-demo'){
+    state.active=state.active.filter(function(x){return !x.demo});
+    state.subs=state.subs.filter(function(x){return !x.demo});
+    state.history=state.history.filter(function(x){return !x.demo});
+    ui.closing=null; save(); render(); toast('Ejemplos borrados'); return;
+  }
+  if(a==='copy-summary'){
+    var now2=Date.now();
+    var td=state.history.filter(function(h){return sameDay(h.tout,now2)});
+    var tot=td.reduce(function(x,h){return x+h.amount},0);
+    var sal=td.filter(function(h){return h.kind!=='mensualidad'}).length;
+    var mn=td.filter(function(h){return h.kind==='mensualidad'});
+    var txt=state.settings.name+' · '+fmtDate(now2)+'\nTotal en caja: '+bs(tot)+'\nSalidas: '+sal+'\nMensualidades: '+mn.length+' ('+bs(mn.reduce(function(x,h){return x+h.amount},0))+')\nDentro del parqueo ahora: '+state.active.length;
+    ui.summary=txt; render();
+    try{navigator.clipboard.writeText(txt).then(function(){toast('Resumen copiado')},function(){toast('Selecciona el texto para copiarlo')})}catch(e){toast('Selecciona el texto para copiarlo')}
+    return;
+  }
+  if(a==='ask-reset'){ui.confirmReset=true;render();return}
+  if(a==='cancel-reset'){ui.confirmReset=false;render();return}
+  if(a==='reset'){
+    var keep=state.settings;
+    state={settings:keep,meta:state.meta,active:[],subs:[],history:[]};
+    ui.confirmReset=false;ui.closing=null;ui.summary=''; save(); render(); toast('Datos borrados'); return;
+  }
+}
+
+document.addEventListener('click',function(e){var b=e.target.closest('[data-action]'); if(b) act(b.dataset.action,b.dataset)});
+document.addEventListener('submit',function(e){
+  e.preventDefault();
+  if(e.target.id==='entry') doEntry(); else if(e.target.id==='subform') doSub();
+});
+document.addEventListener('input',function(e){
+  var t=e.target;
+  if(t.id==='plate'||t.id==='splate'){var c=cleanPlate(t.value); if(c!==t.value) t.value=c; if(t.id==='plate') applyFilter();}
+});
+document.addEventListener('change',function(e){
+  var t=e.target;
+  if(t.id==='impfile'){readImport(t);return}
+  if(t.name==='vtype'){ui.vtype=t.value;return}
+  var k=t.dataset&&t.dataset.setting; if(!k) return;
+  if(k==='name'){state.settings.name=t.value.trim()||'Mi parqueo'}
+  else{
+    var n=parseFloat(String(t.value).replace(',','.'));
+    if(!isFinite(n)||n<0) n=state.settings[k];
+    if(k==='capacity') n=Math.max(1,Math.round(n));
+    if(k==='keepDays') n=Math.round(n);
+    state.settings[k]=n; t.value=n;
+  }
+  save(); renderHeader();
+});
+
+function tick(){
+  document.querySelectorAll('[data-tin]').forEach(function(el){
+    var mins=Math.max(1,Math.ceil((Date.now()-(+el.dataset.tin))/MIN));
+    el.textContent=el.dataset.kind==='dur'?fmtDur(mins):bs(costFor(mins,state.settings));
+  });
+}
+setInterval(tick,30000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden) tick()});
+
+var purged=purgeOld(); render(); if(purged) toast(purged+' registros viejos de caja borrados');
+})();
+</script>
+
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})})}</script>
+</body></html>
