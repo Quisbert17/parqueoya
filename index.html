@@ -163,17 +163,27 @@ function costFor(mins,s){
   return days*(s.cap>0?s.cap:part(1440))+part(rem);
 }
 
+function defaultPlans(month){
+  var m=month>0?month:250;
+  return [
+    {id:uid(),name:'3 días',days:3,price:Math.round(m*0.2)},
+    {id:uid(),name:'Semanal',days:7,price:Math.round(m*0.4)},
+    {id:uid(),name:'15 días',days:15,price:Math.round(m*0.65)},
+    {id:uid(),name:'Mensual',days:30,price:m}
+  ];
+}
 function seed(){
   var now=Date.now();
   return {
-    settings:{name:'Parqueo Central',capacity:30,base:10,extra:5,cap:40,month:250},
+    settings:{name:'Parqueo Central',capacity:30,base:10,extra:5,cap:40,keepDays:60},
+    plans:defaultPlans(250),
     active:[
       {id:uid(),plate:'2847-KLM',type:'auto',tin:now-25*MIN,sub:false,demo:true},
       {id:uid(),plate:'1593-BDA',type:'camioneta',tin:now-95*MIN,sub:false,demo:true},
       {id:uid(),plate:'3321-HJP',type:'moto',tin:now-160*MIN,sub:false,demo:true},
       {id:uid(),plate:'4410-CRN',type:'auto',tin:now-205*MIN,sub:true,demo:true}
     ],
-    subs:[{id:uid(),name:'Marcela Rojas',plate:'4410-CRN',until:now+12*DAY,demo:true}],
+    subs:[{id:uid(),name:'Marcela Rojas',plate:'4410-CRN',until:now+12*DAY,plan:'Mensual',days:30,price:250,demo:true}],
     history:[
       {id:uid(),plate:'0912-WTV',type:'auto',tin:now-130*MIN,tout:now-40*MIN,amount:15,kind:'hora',demo:true},
       {id:uid(),plate:'5538-LDA',type:'moto',tin:now-75*MIN,tout:now-18*MIN,amount:10,kind:'hora',demo:true}
@@ -185,15 +195,21 @@ function load(){
   return seed();
 }
 function normalize(d){
-  var def={name:'Mi parqueo',capacity:30,base:10,extra:5,cap:40,month:250,keepDays:60};
+  var def={name:'Mi parqueo',capacity:30,base:10,extra:5,cap:40,keepDays:60};
   Object.keys(def).forEach(function(k){if(d.settings[k]===undefined) d.settings[k]=def[k]});
+  if(!Array.isArray(d.plans)) d.plans=defaultPlans(d.settings.month);
+  d.subs.forEach(function(x){
+    if(!(x.days>0)) x.days=30;
+    if(x.price===undefined) x.price=d.settings.month>0?d.settings.month:250;
+    if(!x.plan) x.plan='Mensual';
+  });
   if(!d.meta) d.meta={created:Date.now(),lastBackup:0};
   return d;
 }
 function validBackup(d){return !!(d&&typeof d==='object'&&d.settings&&typeof d.settings==='object'&&Array.isArray(d.active)&&Array.isArray(d.subs)&&Array.isArray(d.history))}
 var state=normalize(load());
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
-/* Borra solo el historial de caja más viejo que "keepDays". Abonados y vehículos dentro nunca se borran. */
+/* Borra solo el historial de caja más viejo que "keepDays". Clientes con plan y vehículos dentro nunca se borran. */
 function purgeOld(){
   var k=state.settings.keepDays; if(!(k>0)) return 0;
   var cut=Date.now()-k*DAY, n=state.history.length;
@@ -203,7 +219,7 @@ function purgeOld(){
 /* Pide al navegador que no borre estos datos por falta de espacio. */
 if(navigator.storage&&navigator.storage.persist){try{navigator.storage.persist()}catch(e){}}
 
-var ui={tab:'parqueo',closing:null,closeAt:0,vtype:'auto',summary:'',confirmReset:false,pending:null};
+var ui={tab:'parqueo',editPlan:null,delPlan:null,closing:null,closeAt:0,vtype:'auto',summary:'',confirmReset:false,pending:null};
 var app=$('#app'), toastEl=$('#toast'), toastT=null;
 
 function toast(msg){toastEl.textContent=msg;toastEl.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){toastEl.hidden=true},2800)}
@@ -228,7 +244,7 @@ function noticesHTML(){
     if(old.length&&now-(m.lastBackup||0)>DAY){
       var first=Math.min.apply(null,old.map(function(x){return x.tout}));
       var left=Math.max(0,Math.ceil((first+k*DAY-now)/DAY));
-      h+='<div class="banner"><span><b>'+old.length+' registros de caja</b> se borrarán '+(left?'en '+left+' d':'hoy')+' (se guardan '+k+' días). Tus abonados no se borran. Guarda un respaldo antes.</span><button class="btn small" data-action="export">Exportar</button></div>';
+      h+='<div class="banner"><span><b>'+old.length+' registros de caja</b> se borrarán '+(left?'en '+left+' d':'hoy')+' (se guardan '+k+' días). Tus clientes con plan no se borran. Guarda un respaldo antes.</span><button class="btn small" data-action="export">Exportar</button></div>';
     }
   }
   if(!h&&real&&now-(m.lastBackup||m.created||now)>7*DAY){
@@ -239,14 +255,14 @@ function noticesHTML(){
 
 function vehHTML(v){
   var now=Date.now(), mins=Math.max(1,Math.ceil((now-v.tin)/MIN));
-  var amt=v.sub?'<span class="pill ok">Abonado</span>':'<span data-tin="'+v.tin+'" data-kind="cost">'+bs(costFor(mins,state.settings))+'</span>';
+  var amt=v.sub?'<span class="pill ok">Plan</span>':'<span data-tin="'+v.tin+'" data-kind="cost">'+bs(costFor(mins,state.settings))+'</span>';
   var h='<li class="veh" data-plate="'+esc(v.plate)+'"><div class="veh-main">'+plateHTML(v.plate)+
     '<div class="veh-info"><span class="veh-meta">'+TYPES[v.type]+' · entró '+fmtTime(v.tin)+(v.demo?' · ejemplo':'')+'</span><span class="veh-dur" data-tin="'+v.tin+'" data-kind="dur">'+fmtDur(mins)+'</span></div>'+
     '<div class="veh-amt">'+amt+'</div></div>';
   if(ui.closing===v.id){
     var m=Math.max(1,Math.ceil((ui.closeAt-v.tin)/MIN)), total=v.sub?0:costFor(m,state.settings);
     h+='<div class="close-panel"><dl class="dl"><dt>Ingreso</dt><dd>'+fmtTime(v.tin)+'</dd><dt>Salida</dt><dd>'+fmtTime(ui.closeAt)+'</dd><dt>Tiempo</dt><dd>'+fmtDur(m)+'</dd></dl>'+
-      '<div class="total"><span class="occ-lbl">'+(v.sub?'Abonado vigente':'Total a cobrar')+'</span><b>'+(v.sub?'Bs 0':bs(total))+'</b></div>'+
+      '<div class="total"><span class="occ-lbl">'+(v.sub?'Plan vigente':'Total a cobrar')+'</span><b>'+(v.sub?'Bs 0':bs(total))+'</b></div>'+
       '<div class="row2"><button class="btn" data-action="cancel-close">Cancelar</button><button class="btn primary" data-action="confirm-close" data-id="'+v.id+'">'+(v.sub?'Registrar salida':'Confirmar cobro')+'</button></div></div>';
   }else{
     h+='<button class="btn" data-action="close" data-id="'+v.id+'">'+(v.sub?'Registrar salida':'Cobrar salida')+'</button>';
@@ -278,37 +294,59 @@ function cajaHTML(){
   var mens=today.filter(function(h){return h.kind==='mensualidad'});
   var mensTot=mens.reduce(function(a,h){return a+h.amount},0);
   var rows=today.map(function(h){
-    var lbl=h.kind==='mensualidad'?'Mensualidad':(fmtDur(Math.max(1,Math.ceil((h.tout-h.tin)/MIN)))+' · '+TYPES[h.type]);
-    var amt=h.kind==='abonado'?'<span class="pill ok">Abonado</span>':bs(h.amount);
+    var lbl=h.kind==='mensualidad'?esc(h.plan||'Mensualidad'):(fmtDur(Math.max(1,Math.ceil((h.tout-h.tin)/MIN)))+' · '+TYPES[h.type]);
+    var amt=h.kind==='abonado'?'<span class="pill ok">Plan</span>':bs(h.amount);
     return '<div class="mov">'+plateHTML(h.plate)+'<div class="mov-info">'+lbl+'<br>'+fmtTime(h.tout)+(h.demo?' · ejemplo':'')+'</div><div class="mov-amt">'+amt+'</div></div>';
   }).join('');
   return (hasDemo()?'<div class="banner"><span>Estás viendo datos de ejemplo.</span><button class="btn small" data-action="clear-demo">Borrar ejemplos</button></div>':'')+
   '<div class="kpi"><div class="wide"><div class="l">En caja hoy</div><div class="n">'+bs(total)+'</div></div>'+
   '<div><div class="l">Salidas</div><div class="n">'+salidas+'</div></div>'+
-  '<div><div class="l">Mensualidades</div><div class="n">'+bs(mensTot)+'</div></div></div>'+
+  '<div><div class="l">Planes</div><div class="n">'+bs(mensTot)+'</div></div></div>'+
   '<button class="btn" data-action="copy-summary">Copiar resumen del día</button>'+
   (ui.summary?'<pre class="summary" id="sum">'+esc(ui.summary)+'</pre>':'')+
   '<h2 class="sec-title">Movimientos de hoy</h2>'+
   '<section class="card">'+(rows||'<div class="empty">Todavía no hay cobros hoy.</div>')+'</section>';
 }
 
+function planLabel(pl){return esc(pl.name)+(pl.name.indexOf(String(pl.days))>-1?'':' · '+pl.days+(pl.days===1?' día':' días'))+' · '+bs(pl.price)}
 function subsHTML(){
-  var now=Date.now(), s=state.settings;
+  var now=Date.now(), plans=state.plans;
   var list=state.subs.slice().sort(function(a,b){return a.until-b.until});
+  var ep=ui.editPlan?plans.find(function(x){return x.id===ui.editPlan}):null;
+  var form=plans.length?
+    '<form id="subform" class="stack" autocomplete="off">'+
+      '<h2>Vender un plan</h2>'+
+      '<div><label class="lbl" for="sname">Nombre del cliente</label><input class="field" id="sname" maxlength="40" placeholder="Nombre del cliente"></div>'+
+      '<div><label class="lbl" for="splate">Placa</label><input class="field" id="splate" maxlength="10" autocapitalize="characters" spellcheck="false" placeholder="1234-ABC"></div>'+
+      '<div><label class="lbl" for="splan">Plan</label><select class="field" id="splan">'+plans.map(function(pl){return '<option value="'+pl.id+'" data-price="'+pl.price+'">'+planLabel(pl)+'</option>'}).join('')+'</select></div>'+
+      '<div><label class="lbl" for="sprice">Precio a cobrar (Bs)</label><input class="field" id="sprice" type="number" inputmode="decimal" min="0" step="0.5" value="'+plans[0].price+'"><p class="hint" style="margin-top:4px">Puedes cambiarlo si le haces un precio especial a este cliente.</p></div>'+
+      '<button class="btn primary" type="submit">Cobrar plan</button>'+
+      '<p class="hint">Si la placa ya tiene plan, se le suma el nuevo plan desde que vence el actual.</p>'+
+    '</form>':
+    '<p class="hint">Primero crea un plan abajo, en “Mis planes”.</p>';
+  var pform='<form id="planform" class="stack" autocomplete="off">'+
+      '<h2>'+(ep?'Editar plan':'Crear un plan')+'</h2>'+
+      '<div><label class="lbl" for="pname">Nombre del plan</label><input class="field" id="pname" maxlength="30" placeholder="Ej: Semanal, Oficina, 3 días" value="'+(ep?esc(ep.name):'')+'"></div>'+
+      '<div class="row2"><div><label class="lbl" for="pdays">Duración (días)</label><input class="field" id="pdays" type="number" inputmode="numeric" min="1" step="1" placeholder="7" value="'+(ep?ep.days:'')+'"></div>'+
+      '<div><label class="lbl" for="pprice">Precio (Bs)</label><input class="field" id="pprice" type="number" inputmode="decimal" min="0" step="0.5" placeholder="100" value="'+(ep?ep.price:'')+'"></div></div>'+
+      (ep?'<div class="row2"><button class="btn" type="button" data-action="cancel-plan">Cancelar</button><button class="btn primary" type="submit">Guardar cambios</button></div>':'<button class="btn primary" type="submit">Guardar plan</button>')+
+    '</form>';
+  var plist=plans.length?'<ul class="list">'+plans.map(function(pl){
+    return '<li class="veh"><div class="veh-main"><div class="veh-info"><strong>'+esc(pl.name)+'</strong><span class="veh-meta">'+pl.days+(pl.days===1?' día':' días')+' · '+bs(pl.price)+'</span></div></div>'+
+      '<div class="row2"><button class="btn small" data-action="edit-plan" data-id="'+pl.id+'">Editar</button>'+
+      (ui.delPlan===pl.id?'<button class="btn small danger" data-action="del-plan-ok" data-id="'+pl.id+'">Sí, eliminar</button>':'<button class="btn small danger" data-action="del-plan" data-id="'+pl.id+'">Eliminar</button>')+'</div></li>';
+  }).join('')+'</ul>':'<div class="card empty">Aún no tienes planes.</div>';
   return (hasDemo()?'<div class="banner"><span>Estás viendo datos de ejemplo.</span><button class="btn small" data-action="clear-demo">Borrar ejemplos</button></div>':'')+
-  '<section class="card"><form id="subform" class="stack" autocomplete="off">'+
-    '<h2>Nuevo abonado</h2>'+
-    '<div><label class="lbl" for="sname">Nombre</label><input class="field" id="sname" maxlength="40" placeholder="Nombre del cliente"></div>'+
-    '<div><label class="lbl" for="splate">Placa</label><input class="field" id="splate" maxlength="10" autocapitalize="characters" spellcheck="false" placeholder="1234-ABC"></div>'+
-    '<button class="btn primary" type="submit">Cobrar mensualidad ('+bs(s.month)+')</button>'+
-  '</form></section>'+
-  '<h2 class="sec-title">Abonados ('+list.length+')</h2>'+
+  '<section class="card">'+form+'</section>'+
+  '<h2 class="sec-title">Mis planes ('+plans.length+')</h2>'+
+  '<section class="card stack">'+pform+'<p class="hint">Cambiar o eliminar un plan no afecta a los clientes que ya lo pagaron.</p></section>'+plist+
+  '<h2 class="sec-title">Clientes con plan ('+list.length+')</h2>'+
   (list.length?'<ul class="list">'+list.map(function(x){
     var ok=x.until>now, days=Math.ceil((x.until-now)/DAY);
-    return '<li class="veh"><div class="veh-main">'+plateHTML(x.plate)+'<div class="veh-info"><strong>'+esc(x.name)+'</strong><span class="veh-meta">'+(ok?'Vence el '+fmtDate(x.until)+' · quedan '+days+' d':'Venció el '+fmtDate(x.until))+(x.demo?' · ejemplo':'')+'</span></div>'+
-      '<span class="pill '+(ok?(days<=5?'warn':'ok'):'warn')+'">'+(ok?'Vigente':'Vencido')+'</span></div>'+
-      '<button class="btn" data-action="renew" data-id="'+x.id+'">Renovar 30 días ('+bs(s.month)+')</button></li>';
-  }).join('')+'</ul>':'<div class="card empty">Aún no hay abonados.</div>');
+    return '<li class="veh"><div class="veh-main">'+plateHTML(x.plate)+'<div class="veh-info"><strong>'+esc(x.name)+'</strong><span class="veh-meta">'+esc(x.plan)+' · '+(ok?'vence el '+fmtDate(x.until)+' · quedan '+days+' d':'venció el '+fmtDate(x.until))+(x.demo?' · ejemplo':'')+'</span></div>'+
+      '<span class="pill '+(ok?(days<=2?'warn':'ok'):'warn')+'">'+(ok?'Vigente':'Vencido')+'</span></div>'+
+      '<button class="btn" data-action="renew" data-id="'+x.id+'">Renovar '+esc(x.plan)+' ('+x.days+' d · '+bs(x.price)+')</button></li>';
+  }).join('')+'</ul>':'<div class="card empty">Aún no hay clientes con plan.</div>');
 }
 
 function setField(key,label,val,step,help){
@@ -316,7 +354,7 @@ function setField(key,label,val,step,help){
 }
 function ajustesHTML(){
   var s=state.settings, p=ui.pending, lb=state.meta.lastBackup;
-  var pend=p?'<div class="close-panel"><p class="hint" style="color:var(--fg)">Respaldo'+(p.at?' del '+fmtDate(p.at):'')+': '+p.data.subs.length+' abonados, '+p.data.history.length+' registros de caja, '+p.data.active.length+' vehículos dentro. <b>Reemplazará los datos actuales.</b></p><div class="row2"><button class="btn" data-action="cancel-import">Cancelar</button><button class="btn primary" data-action="confirm-import">Sí, reemplazar</button></div></div>':'';
+  var pend=p?'<div class="close-panel"><p class="hint" style="color:var(--fg)">Respaldo'+(p.at?' del '+fmtDate(p.at):'')+': '+p.data.subs.length+' clientes con plan, '+p.data.history.length+' registros de caja, '+p.data.active.length+' vehículos dentro. <b>Reemplazará los datos actuales.</b></p><div class="row2"><button class="btn" data-action="cancel-import">Cancelar</button><button class="btn primary" data-action="confirm-import">Sí, reemplazar</button></div></div>':'';
   return '<section class="card stack"><h2>Tu parqueo</h2>'+
     '<div><label class="lbl" for="set-name">Nombre del parqueo</label><input class="field" id="set-name" data-setting="name" maxlength="40" value="'+esc(s.name)+'"></div>'+
     setField('capacity','Cajones disponibles',s.capacity,1)+'</section>'+
@@ -324,13 +362,13 @@ function ajustesHTML(){
     setField('base','Tarifa mínima (primera hora)',s.base,0.5)+
     setField('extra','Cada hora adicional o fracción',s.extra,0.5)+
     setField('cap','Tope por día',s.cap,0.5,'Escribe 0 si no hay tope.')+
-    setField('month','Mensualidad (abonados)',s.month,1)+'</section>'+
+  '</section>'+
   '<section class="card stack"><h2>Respaldo y datos</h2>'+
     '<p class="hint">Los datos se guardan solo en este celular. Si cambias de teléfono o borras los datos del navegador, se pierden: exporta un respaldo e impórtalo en el otro equipo.</p>'+
     '<p class="hint">Último respaldo: <b>'+(lb?fmtDate(lb)+' '+fmtTime(lb):'ninguno todavía')+'</b></p>'+
     '<div class="row2"><button class="btn primary" data-action="export">Exportar respaldo</button><button class="btn" data-action="import">Importar respaldo</button></div>'+
     pend+
-    setField('keepDays','Guardar historial de caja (días)',s.keepDays,1,'Pasado ese tiempo, los cobros viejos se borran solos. Los abonados nunca se borran. Escribe 0 para no borrar nunca.')+
+    setField('keepDays','Guardar historial de caja (días)',s.keepDays,1,'Pasado ese tiempo, los cobros viejos se borran solos. Los clientes con plan nunca se borran. Escribe 0 para no borrar nunca.')+
     (ui.confirmReset?'<div class="row2"><button class="btn" data-action="cancel-reset">Cancelar</button><button class="btn danger" data-action="reset">Sí, borrar todo</button></div>':'<button class="btn danger" data-action="ask-reset">Borrar todos los datos</button>')+
   '</section>';
 }
@@ -338,10 +376,10 @@ function ajustesHTML(){
 var ICONS={
   parqueo:'<path d="M5 16v-5l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11v5"/><path d="M3.5 16h17v2.5a1 1 0 0 1-1 1H18a1 1 0 0 1-1-1V18H7v.5a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1V16z"/><circle cx="7.5" cy="13" r=".6"/><circle cx="16.5" cy="13" r=".6"/>',
   caja:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1"/>',
-  abonados:'<circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 5.5a3 3 0 0 1 0 5.8M18 19a5 5 0 0 0-2.5-4.3"/>',
+  planes:'<circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M16 5.5a3 3 0 0 1 0 5.8M18 19a5 5 0 0 0-2.5-4.3"/>',
   ajustes:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'
 };
-var TABNAMES={parqueo:'Parqueo',caja:'Caja',abonados:'Abonados',ajustes:'Ajustes'};
+var TABNAMES={parqueo:'Parqueo',caja:'Caja',planes:'Planes',ajustes:'Ajustes'};
 function tabsHTML(){
   return '<nav class="tabs" aria-label="Secciones"><div class="tabs-in">'+Object.keys(TABNAMES).map(function(k){
     return '<button class="tab" data-action="tab" data-tab="'+k+'"'+(ui.tab===k?' aria-current="page"':'')+'><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICONS[k]+'</svg>'+TABNAMES[k]+'</button>';
@@ -352,7 +390,7 @@ var tabsEl=document.createElement('div'); document.body.appendChild(tabsEl);
 
 function render(){
   var pEl=$('#plate'), pv=pEl?pEl.value:'';
-  var view={parqueo:parqueoHTML,caja:cajaHTML,abonados:subsHTML,ajustes:ajustesHTML}[ui.tab]();
+  var view={parqueo:parqueoHTML,caja:cajaHTML,planes:subsHTML,ajustes:ajustesHTML}[ui.tab]();
   app.innerHTML=headerHTML()+noticesHTML()+view;
   tabsEl.innerHTML=tabsHTML();
   var np=$('#plate'); if(np&&pv){np.value=pv;applyFilter();}
@@ -374,17 +412,35 @@ function doEntry(){
   if(state.active.length>=state.settings.capacity){toast('El parqueo está lleno');return}
   var sub=state.subs.some(function(s){return s.plate===plate&&s.until>now});
   state.active.push({id:uid(),plate:plate,type:ui.vtype,tin:now,sub:sub});
-  save(); p.value=''; render(); toast('Entrada: '+plate+' a las '+fmtTime(now)+(sub?' (abonado)':''));
+  save(); p.value=''; render(); toast('Entrada: '+plate+' a las '+fmtTime(now)+(sub?' (plan)':''));
 }
 function doSub(){
   var n=$('#sname').value.trim(), plate=cleanPlate($('#splate').value), now=Date.now();
+  var pl=state.plans.find(function(x){return x.id===$('#splan').value});
+  var price=parseFloat(String($('#sprice').value).replace(',','.'));
   if(!n){toast('Escribe el nombre del cliente');$('#sname').focus();return}
   if(plate.length<3){toast('Escribe la placa');$('#splate').focus();return}
-  if(state.subs.some(function(s){return s.plate===plate})){toast('Esa placa ya es abonada. Usa Renovar.');return}
-  state.subs.push({id:uid(),name:n,plate:plate,until:now+30*DAY});
-  state.history.push({id:uid(),plate:plate,type:'auto',tin:now,tout:now,amount:state.settings.month,kind:'mensualidad'});
+  if(!pl){toast('Elige un plan');return}
+  if(!isFinite(price)||price<0){toast('Escribe el precio');$('#sprice').focus();return}
+  var ex=state.subs.find(function(s){return s.plate===plate});
+  if(ex){
+    ex.name=n; ex.plan=pl.name; ex.days=pl.days; ex.price=price; ex.until=Math.max(ex.until,now)+pl.days*DAY;
+  }else{
+    state.subs.push({id:uid(),name:n,plate:plate,until:now+pl.days*DAY,plan:pl.name,days:pl.days,price:price});
+  }
+  state.history.push({id:uid(),plate:plate,type:'auto',tin:now,tout:now,amount:price,kind:'mensualidad',plan:pl.name});
   var a=state.active.find(function(v){return v.plate===plate}); if(a) a.sub=true;
-  save(); render(); toast('Abonado registrado: '+n);
+  save(); render(); toast((ex?'Plan renovado: ':'Plan vendido: ')+n+' ('+pl.name+')');
+}
+function doPlan(){
+  var n=$('#pname').value.trim(), days=Math.round(parseFloat($('#pdays').value)), price=parseFloat(String($('#pprice').value).replace(',','.'));
+  if(!n){toast('Escribe el nombre del plan');$('#pname').focus();return}
+  if(!(days>=1)){toast('Escribe cuántos días dura');$('#pdays').focus();return}
+  if(!isFinite(price)||price<0){toast('Escribe el precio');$('#pprice').focus();return}
+  var ep=ui.editPlan?state.plans.find(function(x){return x.id===ui.editPlan}):null;
+  if(ep){ep.name=n;ep.days=days;ep.price=price}
+  else state.plans.push({id:uid(),name:n,days:days,price:price});
+  ui.editPlan=null; save(); render(); toast(ep?'Plan actualizado':'Plan creado: '+n);
 }
 function doExport(){
   var json=JSON.stringify({app:'parqueo-agil',version:1,exportedAt:Date.now(),data:state});
@@ -417,7 +473,7 @@ function readImport(t){
   r.readAsText(f);
 }
 function act(a,d){
-  if(a==='tab'){ui.tab=d.tab;ui.closing=null;ui.confirmReset=false;ui.pending=null;render();window.scrollTo(0,0);return}
+  if(a==='tab'){ui.tab=d.tab;ui.editPlan=null;ui.delPlan=null;ui.closing=null;ui.confirmReset=false;ui.pending=null;render();window.scrollTo(0,0);return}
   if(a==='export'){doExport();return}
   if(a==='import'){$('#impfile').click();return}
   if(a==='cancel-import'){ui.pending=null;render();return}
@@ -438,11 +494,15 @@ function act(a,d){
   }
   if(a==='renew'){
     var s=state.subs.find(function(x){return x.id===d.id}); if(!s) return;
-    var now=Date.now(); s.until=Math.max(s.until,now)+30*DAY;
-    state.history.push({id:uid(),plate:s.plate,type:'auto',tin:now,tout:now,amount:state.settings.month,kind:'mensualidad'});
+    var now=Date.now(); s.until=Math.max(s.until,now)+s.days*DAY;
+    state.history.push({id:uid(),plate:s.plate,type:'auto',tin:now,tout:now,amount:s.price,kind:'mensualidad',plan:s.plan});
     var av=state.active.find(function(v){return v.plate===s.plate}); if(av) av.sub=true;
     save(); render(); toast('Renovado hasta el '+fmtDate(s.until)); return;
   }
+  if(a==='edit-plan'){ui.editPlan=d.id;ui.delPlan=null;render();var pn=$('#pname');if(pn){pn.scrollIntoView({block:'center'});pn.focus()}return}
+  if(a==='cancel-plan'){ui.editPlan=null;render();return}
+  if(a==='del-plan'){ui.delPlan=d.id;render();return}
+  if(a==='del-plan-ok'){state.plans=state.plans.filter(function(x){return x.id!==d.id});ui.delPlan=null;if(ui.editPlan===d.id) ui.editPlan=null;save();render();toast('Plan eliminado');return}
   if(a==='clear-demo'){
     state.active=state.active.filter(function(x){return !x.demo});
     state.subs=state.subs.filter(function(x){return !x.demo});
@@ -455,7 +515,7 @@ function act(a,d){
     var tot=td.reduce(function(x,h){return x+h.amount},0);
     var sal=td.filter(function(h){return h.kind!=='mensualidad'}).length;
     var mn=td.filter(function(h){return h.kind==='mensualidad'});
-    var txt=state.settings.name+' · '+fmtDate(now2)+'\nTotal en caja: '+bs(tot)+'\nSalidas: '+sal+'\nMensualidades: '+mn.length+' ('+bs(mn.reduce(function(x,h){return x+h.amount},0))+')\nDentro del parqueo ahora: '+state.active.length;
+    var txt=state.settings.name+' · '+fmtDate(now2)+'\nTotal en caja: '+bs(tot)+'\nSalidas: '+sal+'\nPlanes vendidos: '+mn.length+' ('+bs(mn.reduce(function(x,h){return x+h.amount},0))+')\nDentro del parqueo ahora: '+state.active.length;
     ui.summary=txt; render();
     try{navigator.clipboard.writeText(txt).then(function(){toast('Resumen copiado')},function(){toast('Selecciona el texto para copiarlo')})}catch(e){toast('Selecciona el texto para copiarlo')}
     return;
@@ -464,7 +524,7 @@ function act(a,d){
   if(a==='cancel-reset'){ui.confirmReset=false;render();return}
   if(a==='reset'){
     var keep=state.settings;
-    state={settings:keep,meta:state.meta,active:[],subs:[],history:[]};
+    state={settings:keep,plans:state.plans,meta:state.meta,active:[],subs:[],history:[]};
     ui.confirmReset=false;ui.closing=null;ui.summary=''; save(); render(); toast('Datos borrados'); return;
   }
 }
@@ -472,7 +532,7 @@ function act(a,d){
 document.addEventListener('click',function(e){var b=e.target.closest('[data-action]'); if(b) act(b.dataset.action,b.dataset)});
 document.addEventListener('submit',function(e){
   e.preventDefault();
-  if(e.target.id==='entry') doEntry(); else if(e.target.id==='subform') doSub();
+  if(e.target.id==='entry') doEntry(); else if(e.target.id==='subform') doSub(); else if(e.target.id==='planform') doPlan();
 });
 document.addEventListener('input',function(e){
   var t=e.target;
@@ -482,6 +542,7 @@ document.addEventListener('change',function(e){
   var t=e.target;
   if(t.id==='impfile'){readImport(t);return}
   if(t.name==='vtype'){ui.vtype=t.value;return}
+  if(t.id==='splan'){var o=t.options[t.selectedIndex],pr=$('#sprice'); if(o&&pr) pr.value=o.dataset.price; return}
   var k=t.dataset&&t.dataset.setting; if(!k) return;
   if(k==='name'){state.settings.name=t.value.trim()||'Mi parqueo'}
   else{

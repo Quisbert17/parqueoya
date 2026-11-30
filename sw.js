@@ -1,6 +1,6 @@
 /* Service worker de ParqueoYa: guarda la app en el teléfono para abrirla sin internet.
    Sube el número de VERSION cada vez que publiques cambios importantes. */
-var VERSION='parqueoya-v1';
+var VERSION='parqueoya-v2';
 var SHELL=['./','index.html','manifest.json','icon-192.png','icon-512.png','apple-touch-icon.png'];
 
 self.addEventListener('install',function(e){
